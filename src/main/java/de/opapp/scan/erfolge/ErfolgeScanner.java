@@ -6,6 +6,28 @@
 //  ❌ NICHT ÄNDERN: classify() zählt nur "strong"-Treffer des
 //                   TaskLoreParser (sonst werden Blätter-Buttons mit
 //                   "Seite 1/3" fälschlich zu Aufgaben)
+//
+//  AUFBAU DER OPSUCHT-MENÜS (aus den Debug-Dateien):
+//    Hub        /erfolge → 6 Einträge (u.a. "Aufgaben")
+//    Übersicht  Einträge wie "Miner" mit der Lore "22 von 43 abgeschlossen"
+//               (→ PageKind.OVERVIEW, wird nicht gesendet). Mehrere Seiten.
+//    Kategorie  Einträge wie "Lapisminer" mit "Fortschritt: 2.500/2.500"
+//               (→ PageKind.TASKS). Mehrere Seiten.
+//    Die Fenstertitel bestehen nur aus Font-Glyphen und enthalten KEINEN
+//    Kategorienamen – die Kategorie ermittelt der CategoryResolver.
+//
+//  ÄNDERUNGEN (Erfolge-Update):
+//    - NEU: Datei.
+//
+//  ÄNDERUNGEN (Fix 1.0.1):
+//    - Kategorie nicht mehr aus dem Titel; classify(), scanTasks(),
+//      classifyClick(); Sortier-Nummer über mehrere Seiten; Ziel-Namen
+//      aus der Lore für den Zähler.
+//
+//  ÄNDERUNGEN (Fix 1.0.2):
+//    - NEU: scanOverview() – liefert je Kategorie Name, erledigt, gesamt
+//      und Icon für die Prüfung im CategoryResolver.
+//    - Trophäen-Slots werden weiterhin ausgeblendet (isTrophySlot).
 // ═══════════════════════════════════════════════════════════════
 
 package de.opapp.scan.erfolge;
@@ -81,6 +103,22 @@ public final class ErfolgeScanner implements MenuScanner {
         if (tasks > 0) return PageKind.TASKS;
         if (areas > 0) return PageKind.OVERVIEW;
         return PageKind.EMPTY;
+    }
+
+    @Override
+    public List<OverviewEntry> scanOverview(List<SlotData> slots) {
+        List<OverviewEntry> result = new ArrayList<>();
+        for (SlotData slot : slots) {
+            if (slot.lore().isEmpty() || isTrophySlot(slot)) continue;
+
+            String name = cleanName(slot.name());
+            if (name.isEmpty() || NAVIGATION.matcher(name).matches()) continue;
+
+            TaskLoreParser.Reading r = TaskLoreParser.read(slot.lore());
+            if (r == null || !r.area() || !r.strong()) continue;
+            result.add(new OverviewEntry(name, r.value(), r.goal(), slot.item()));
+        }
+        return result;
     }
 
     @Override
