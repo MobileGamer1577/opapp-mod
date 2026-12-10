@@ -18,7 +18,7 @@
 //  Aufgaben zurück.
 //
 //  ÄNDERUNGEN (Erfolge-Update):
-//    - NEU: Datei.
+//    - NEU: Datei. Aktuell nur ErfolgeScanner (/erfolge, /a).
 //
 //  ÄNDERUNGEN (Fix 1.0.1):
 //    - scan(title, slots) ersetzt durch classify() + scanTasks(): Der
@@ -27,6 +27,13 @@
 //      Menüeintrag (classifyClick), der ScreenWatcher reicht sie weiter.
 //    - NEU: PageKind (Übersicht / Aufgaben / leer), ClickAction
 //      (Kategorie öffnen, nächste/vorherige Seite) und sortOrder().
+//
+//  ÄNDERUNGEN (Fix 1.0.2 – Kategorie-Erkennung):
+//    - NEU: scanOverview() + OverviewEntry. Die Übersicht liefert pro
+//      Kategorie "N von M abgeschlossen". Der CategoryResolver prüft damit,
+//      ob eine vermutete Kategorie zu den gelesenen Aufgaben PASST
+//      (Anzahl, erledigte, Icon) – ein falscher Klick-Treffer wird so
+//      erkannt, statt ungeprüft in die Datenbank zu wandern.
 // ═══════════════════════════════════════════════════════════════
 
 package de.opapp.scan;
@@ -57,6 +64,16 @@ public interface MenuScanner {
         public static final ClickAction NONE = new ClickAction(ClickKind.NONE, null);
     }
 
+    /**
+     * Eine Kategorie der Übersicht.
+     *
+     * @param name  Anzeigename, z.B. "Miner"
+     * @param done  erledigte Aufgaben ("22 von 43" → 22)
+     * @param total Aufgaben insgesamt ("22 von 43" → 43)
+     * @param icon  Item-ID des Menü-Icons ohne Namespace oder null
+     */
+    record OverviewEntry(String name, long done, long total, String icon) {}
+
     /** Kennung des Menüs, wie sie der Worker erwartet ("erfolge"). */
     String menuId();
 
@@ -69,10 +86,13 @@ public interface MenuScanner {
     /** Ordnet die sichtbare Seite ein (Übersicht / Aufgaben / leer). */
     PageKind classify(List<SlotData> slots);
 
+    /** Liest die Kategorien einer Übersichts-Seite (leer, wenn keine). */
+    List<OverviewEntry> scanOverview(List<SlotData> slots);
+
     /**
      * Liest die Aufgaben einer Aufgaben-Seite.
      *
-     * @param category Kategorie (vom ScreenWatcher aus dem Klick abgeleitet)
+     * @param category Kategorie (vom ScreenWatcher ermittelt)
      * @param page     Seitennummer innerhalb der Kategorie (0 = erste Seite)
      */
     List<TaskEntry> scanTasks(String category, int page, List<SlotData> slots);
